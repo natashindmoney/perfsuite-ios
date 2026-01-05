@@ -56,7 +56,20 @@ class ConfigTests: XCTestCase {
         XCTAssert(config.hangsReceiver === hangsStub)
         XCTAssert(config.screenTTIReceiver === ttiStub)
         XCTAssert(config.appRenderingReceiver === appRenderingStub)
+        XCTAssertEqual(config.appRenderingConfiguration?.sendingThrottleInterval,
+                       AppRenderingConfiguration.defaultSendingThrottleInterval)
         XCTAssert(config.screenRenderingReceiver === renderingStub)
         XCTAssertTrue(config.renderingEnabled)
+    }
+
+    func testAppRenderingConfigurationOption() {
+        let appRenderingStub = AppRenderingMetricsReceiverStub()
+        let throttle: TimeInterval = 42
+        let config: Config = [
+            .appLevelRenderingConfig(AppRenderingConfiguration(receiver: appRenderingStub, sendingThrottleInterval: throttle)),
+        ]
+        XCTAssert(config.renderingEnabled)
+        XCTAssert(config.appRenderingReceiver === appRenderingStub)
+        XCTAssertEqual(config.appRenderingConfiguration?.sendingThrottleInterval, throttle)
     }
 }

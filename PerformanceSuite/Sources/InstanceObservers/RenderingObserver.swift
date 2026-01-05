@@ -19,7 +19,7 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         self.framesMeter = framesMeter
     }
 
-    private let screen: R.ScreenIdentifier
+    private var screen: R.ScreenIdentifier
     private let metricsReceiver: R
     private let framesMeter: FramesMeter
 
@@ -60,6 +60,16 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
             }
         }
 
+    }
+
+    func updateScreen(_ screen: R.ScreenIdentifier) {
+        dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
+        self.metrics = .zero
+        self.screen = screen
+    }
+
+    func matches(receiver: R) -> Bool {
+        return metricsReceiver === receiver
     }
 
     // MARK: - FramesMeterReceiver

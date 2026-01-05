@@ -28,7 +28,11 @@ public protocol AppRenderingMetricsReceiver: AnyObject {
 
 final class AppRenderingReporter: FramesMeterReceiver, AppMetricsReporter {
 
-    init(metricsReceiver: AppRenderingMetricsReceiver, framesMeter: FramesMeter, sendingThrottleInterval: TimeInterval = 5) {
+    init(
+        metricsReceiver: AppRenderingMetricsReceiver,
+        framesMeter: FramesMeter,
+        sendingThrottleInterval: TimeInterval = AppRenderingConfiguration.defaultSendingThrottleInterval
+    ) {
         self.metricsReceiver = metricsReceiver
         self.framesMeter = framesMeter
         self.sendingThrottleInterval = sendingThrottleInterval

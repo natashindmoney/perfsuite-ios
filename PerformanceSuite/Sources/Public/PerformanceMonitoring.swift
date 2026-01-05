@@ -110,6 +110,31 @@ public enum PerformanceMonitoring {
         }
     }
 
+    /// Updates the screen identifier used by the `RenderingObserver` for the supplied view controller.
+    /// - Parameters:
+    ///   - viewController: controller whose rendering metrics should be associated with a different screen identifier.
+    ///   - receiver: receiver instance that was registered in the config.
+    ///   - screen: a new screen identifier that should be used for subsequent rendering metrics.
+    public static func updateRenderingScreen<R: RenderingMetricsReceiver>(
+        for viewController: UIViewController,
+        receiver: R,
+        screen: R.ScreenIdentifier
+    ) {
+        queue.async {
+            guard
+                let observer = ViewControllerObserverFactoryHelper.existingObserver(
+                    for: viewController,
+                    identifier: RenderingObserver<R>.identifier
+                ) as? RenderingObserver<R>,
+                observer.matches(receiver: receiver)
+            else {
+                assertionFailure("RenderingObserver was not found for \(viewController)")
+                return
+            }
+            observer.updateScreen(screen)
+        }
+    }
+
 
     /// The information about the recent app start
     public static var appStartInfo: AppStartInfo {
@@ -149,13 +174,16 @@ public enum PerformanceMonitoring {
             vcObservers.append(renderingFactory)
         }
 
-        if let appRenderingReceiver = config.appRenderingReceiver {
+        if let appRenderingConfig = config.appRenderingConfiguration {
             #if PERFORMANCE_TESTS
                 // we reduce throttle interval to send app rendering metrics more often, so we do not loose them when UI test finished
                 let appRenderingReporter = AppRenderingReporter(
-                    metricsReceiver: appRenderingReceiver, framesMeter: framesMeter, sendingThrottleInterval: 0.3)
+                    metricsReceiver: appRenderingConfig.receiver, framesMeter: framesMeter, sendingThrottleInterval: 0.3)
             #else
-                let appRenderingReporter = AppRenderingReporter(metricsReceiver: appRenderingReceiver, framesMeter: framesMeter)
+                let appRenderingReporter = AppRenderingReporter(
+                    metricsReceiver: appRenderingConfig.receiver,
+                    framesMeter: framesMeter,
+                    sendingThrottleInterval: appRenderingConfig.sendingThrottleInterval)
             #endif
             appReporters.append(appRenderingReporter)
         }

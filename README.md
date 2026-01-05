@@ -146,6 +146,13 @@ try PerformanceMonitoring.enable(
     didCrashPreviously: didCrashPreviously
 )
 
+// you can also fine tune app-level rendering reporting
+let throttledConfig: Config = [
+    .appLevelRenderingConfig(
+        AppRenderingConfiguration(receiver: metricsConsumer, sendingThrottleInterval: 10)
+    ),
+]
+
 ```
 
 ### Screen identifiers
@@ -212,6 +219,17 @@ class MetricsConsumer: TTIMetricsReceiver {
     }
 }
 
+```
+
+If the screen identity of a view controller can change later in its lifecycle you can call `PerformanceMonitoring.updateRenderingScreen(for:receiver:screen:)`
+to point the existing observer to a different identifier:
+
+```swift
+PerformanceMonitoring.updateRenderingScreen(
+    for: viewController,
+    receiver: metricsConsumer,
+    screen: PerformanceScreen.checkout
+)
 ```
 
 ## How to reproduce metrics?

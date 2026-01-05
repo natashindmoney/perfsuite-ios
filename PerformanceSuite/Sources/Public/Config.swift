@@ -7,10 +7,26 @@
 
 import Foundation
 
+public struct AppRenderingConfiguration {
+
+    public static let defaultSendingThrottleInterval: TimeInterval = 5
+
+    public init(receiver: AppRenderingMetricsReceiver,
+                sendingThrottleInterval: TimeInterval = AppRenderingConfiguration.defaultSendingThrottleInterval) {
+        precondition(sendingThrottleInterval >= 0, "Throttle interval should be non-negative")
+        self.receiver = receiver
+        self.sendingThrottleInterval = sendingThrottleInterval
+    }
+
+    public let receiver: AppRenderingMetricsReceiver
+    public let sendingThrottleInterval: TimeInterval
+}
+
 public enum ConfigItem {
     case screenLevelTTI(any TTIMetricsReceiver)
     case screenLevelRendering(any RenderingMetricsReceiver)
     case appLevelRendering(AppRenderingMetricsReceiver)
+    case appLevelRenderingConfig(AppRenderingConfiguration)
     case startupTime(StartupTimeReceiver)
     case watchdogTerminations(WatchdogTerminationsReceiver)
     case hangs(HangsReceiver)
@@ -29,7 +45,7 @@ public typealias PerformanceSuiteMetricsReceiver = TTIMetricsReceiver & Renderin
 extension ConfigItem {
     var isRendering: Bool {
         switch self {
-        case .appLevelRendering, .screenLevelRendering:
+        case .appLevelRendering, .screenLevelRendering, .appLevelRenderingConfig:
             return true
         default:
             return false
@@ -76,14 +92,21 @@ extension Config {
         }
     }
 
-    var appRenderingReceiver: AppRenderingMetricsReceiver? {
+    var appRenderingConfiguration: AppRenderingConfiguration? {
         findReceiver(title: "appLevelRendering") { item in
-            if case .appLevelRendering(let result) = item {
-                return result
-            } else {
+            switch item {
+            case .appLevelRendering(let receiver):
+                return AppRenderingConfiguration(receiver: receiver)
+            case .appLevelRenderingConfig(let configuration):
+                return configuration
+            default:
                 return nil
             }
         }
+    }
+
+    var appRenderingReceiver: AppRenderingMetricsReceiver? {
+        appRenderingConfiguration?.receiver
     }
 
     var watchdogTerminationsReceiver: WatchdogTerminationsReceiver? {

@@ -138,6 +138,40 @@ class RenderingObserverTests: XCTestCase {
         XCTAssertEqual(metricsReceiver.renderingMetrics!.frozenFrames, 1)
     }
 
+    func testRenderingObserverScreenCanBeUpdated() {
+        let metricsReceiver = RenderingMetricsReceiverStub()
+        let framesMeter = FramesMeterStub()
+        let viewController = UIViewController()
+        let factory = ViewControllerObserverFactory<RenderingObserver, RenderingMetricsReceiverStub>(
+            metricsReceiver: metricsReceiver
+        ) { screen in
+            RenderingObserver(screen: screen, metricsReceiver: metricsReceiver, framesMeter: framesMeter)
+        }
+
+        factory.beforeInit(viewController: viewController)
+        waitForEvents()
+
+        factory.afterViewWillAppear(viewController: viewController)
+        waitForEvents()
+
+        factory.afterViewDidAppear(viewController: viewController)
+        waitForEvents()
+
+        let updatedScreen = UIViewController()
+        PerformanceMonitoring.updateRenderingScreen(
+            for: viewController,
+            receiver: metricsReceiver,
+            screen: updatedScreen
+        )
+        waitForEvents()
+
+        framesMeter.report(frameDuration: 0.16, refreshRateDuration: 0.016)
+        factory.beforeViewWillDisappear(viewController: viewController)
+        waitForEvents()
+
+        XCTAssert(metricsReceiver.lastController === updatedScreen)
+    }
+
     private func waitForEvents() {
         let exp = expectation(description: "runloop")
         DispatchQueue.main.asyncAfter(deadline: .now()) {
