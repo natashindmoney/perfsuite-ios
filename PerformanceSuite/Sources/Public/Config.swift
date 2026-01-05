@@ -25,6 +25,7 @@ public struct AppRenderingConfiguration {
 public enum ConfigItem {
     case screenLevelTTI(any TTIMetricsReceiver)
     case screenLevelRendering(any RenderingMetricsReceiver)
+    case screenLevelRenderingImmediate(any RenderingMetricsReceiver)
     case appLevelRendering(AppRenderingMetricsReceiver)
     case appLevelRenderingConfig(AppRenderingConfiguration)
     case startupTime(StartupTimeReceiver)
@@ -45,7 +46,7 @@ public typealias PerformanceSuiteMetricsReceiver = TTIMetricsReceiver & Renderin
 extension ConfigItem {
     var isRendering: Bool {
         switch self {
-        case .appLevelRendering, .screenLevelRendering, .appLevelRenderingConfig:
+        case .appLevelRendering, .screenLevelRendering, .screenLevelRenderingImmediate, .appLevelRenderingConfig:
             return true
         default:
             return false
@@ -82,14 +83,21 @@ extension Config {
         }
     }
 
-    var screenRenderingReceiver: (any RenderingMetricsReceiver)? {
+    var screenRenderingConfiguration: (receiver: any RenderingMetricsReceiver, reportImmediately: Bool)? {
         findReceiver(title: "screenLevelRendering") { item in
-            if case .screenLevelRendering(let result) = item {
-                return result
-            } else {
+            switch item {
+            case .screenLevelRendering(let receiver):
+                return (receiver, false)
+            case .screenLevelRenderingImmediate(let receiver):
+                return (receiver, true)
+            default:
                 return nil
             }
         }
+    }
+
+    var screenRenderingReceiver: (any RenderingMetricsReceiver)? {
+        screenRenderingConfiguration?.receiver
     }
 
     var appRenderingConfiguration: AppRenderingConfiguration? {

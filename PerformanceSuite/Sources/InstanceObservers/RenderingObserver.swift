@@ -12,16 +12,19 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
     init(
         screen: R.ScreenIdentifier,
         metricsReceiver: R,
-        framesMeter: FramesMeter
+        framesMeter: FramesMeter,
+        reportImmediately: Bool = false
     ) {
         self.screen = screen
         self.metricsReceiver = metricsReceiver
         self.framesMeter = framesMeter
+        self.reportImmediately = reportImmediately
     }
 
     private var screen: R.ScreenIdentifier
     private let metricsReceiver: R
     private let framesMeter: FramesMeter
+    private let reportImmediately: Bool
 
 
     private var metrics = RenderingMetrics.zero
@@ -54,17 +57,24 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
 
         let metrics = self.metrics
-        if metrics != .zero {
-            PerformanceMonitoring.consumerQueue.async {
-                self.metricsReceiver.renderingMetricsReceived(metrics: metrics, screen: self.screen)
-            }
+        guard metrics != .zero else {
+            return
         }
 
+        self.metrics = .zero
+
+        PerformanceMonitoring.consumerQueue.async {
+            self.metricsReceiver.renderingMetricsReceived(metrics: metrics, screen: self.screen)
+        }
     }
 
     func updateScreen(_ screen: R.ScreenIdentifier) {
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
-        self.metrics = .zero
+        if reportImmediately {
+            reportMetricsIfNeeded()
+        } else {
+            self.metrics = .zero
+        }
         self.screen = screen
     }
 
@@ -78,6 +88,9 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
         let currentMetrics = RenderingMetrics.metrics(frameDuration: frameDuration, refreshRateDuration: refreshRateDuration)
         self.metrics = self.metrics + currentMetrics
+        if reportImmediately {
+            reportMetricsIfNeeded()
+        }
     }
 }
 

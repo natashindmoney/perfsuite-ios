@@ -46,6 +46,7 @@ class ConfigTests: XCTestCase {
         XCTAssert(config.screenTTIReceiver === ttiStub)
         XCTAssertNil(config.appRenderingReceiver)
         XCTAssert(config.screenRenderingReceiver === renderingStub)
+        XCTAssertEqual(config.screenRenderingConfiguration?.reportImmediately, false)
         XCTAssertTrue(config.renderingEnabled)
 
         config = [
@@ -60,6 +61,11 @@ class ConfigTests: XCTestCase {
                        AppRenderingConfiguration.defaultSendingThrottleInterval)
         XCTAssert(config.screenRenderingReceiver === renderingStub)
         XCTAssertTrue(config.renderingEnabled)
+
+        config = [.screenLevelRenderingImmediate(renderingStub)]
+        XCTAssertTrue(config.renderingEnabled)
+        XCTAssert(config.screenRenderingReceiver === renderingStub)
+        XCTAssertEqual(config.screenRenderingConfiguration?.reportImmediately, true)
     }
 
     func testAppRenderingConfigurationOption() {

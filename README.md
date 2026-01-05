@@ -155,6 +155,17 @@ let throttledConfig: Config = [
 
 ```
 
+If you want to stream screen-level rendering metrics as soon as they are collected (without waiting for
+`viewWillDisappear`) and whenever you call `PerformanceMonitoring.updateRenderingScreen`, configure the library with
+`.screenLevelRenderingImmediate`:
+
+```swift
+let config: Config = [
+    .screenLevelRenderingImmediate(metricsConsumer),
+    // other items...
+]
+```
+
 ### Screen identifiers
 
 All screen-level metrics are coming from PerformanceSuite to your code with the `UIViewController` object. To convert view controller object to a `ScreenIdentifier` you may use such approach:
@@ -230,6 +241,9 @@ PerformanceMonitoring.updateRenderingScreen(
     receiver: metricsConsumer,
     screen: PerformanceScreen.checkout
 )
+
+// When `.screenLevelRenderingImmediate` is enabled the metrics gathered for the previous screen are delivered
+// immediately before switching to the new identifier. Without that option the metrics are sent when the view disappears.
 ```
 
 ## How to reproduce metrics?

@@ -172,6 +172,70 @@ class RenderingObserverTests: XCTestCase {
         XCTAssert(metricsReceiver.lastController === updatedScreen)
     }
 
+    func testRenderingMetricsAreReportedPerFrameWhenEnabled() {
+        let metricsReceiver = RenderingMetricsReceiverStub()
+        let framesMeter = FramesMeterStub()
+        let observer = RenderingObserver(
+            screen: UIViewController(),
+            metricsReceiver: metricsReceiver,
+            framesMeter: framesMeter,
+            reportImmediately: true
+        )
+
+        observer.beforeInit()
+        observer.afterViewWillAppear()
+        observer.afterViewDidAppear()
+        waitForEvents()
+
+        framesMeter.report(frameDuration: 0.16, refreshRateDuration: 0.016)
+        waitForEvents()
+
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 1)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.expectedFrames, 10)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.droppedFrames, 9)
+
+        framesMeter.report(frameDuration: 0.8, refreshRateDuration: 0.016)
+        waitForEvents()
+
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 2)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.expectedFrames, 50)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.droppedFrames, 49)
+
+        observer.beforeViewWillDisappear()
+        waitForEvents()
+
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 2)
+    }
+
+    func testRenderingMetricsAreReportedOnUpdateScreenWhenEnabled() {
+        let metricsReceiver = RenderingMetricsReceiverStub()
+        let framesMeter = FramesMeterStub()
+        let initialScreen = UIViewController()
+        let observer = RenderingObserver(
+            screen: initialScreen,
+            metricsReceiver: metricsReceiver,
+            framesMeter: framesMeter,
+            reportImmediately: true
+        )
+
+        observer.beforeInit()
+        observer.afterViewWillAppear()
+        observer.afterViewDidAppear()
+        waitForEvents()
+
+        framesMeter.report(frameDuration: 0.16, refreshRateDuration: 0.016)
+        waitForEvents()
+        XCTAssertTrue(metricsReceiver.lastController === initialScreen)
+
+        let updatedScreen = UIViewController()
+        observer.updateScreen(updatedScreen)
+        waitForEvents()
+
+        framesMeter.report(frameDuration: 0.8, refreshRateDuration: 0.016)
+        waitForEvents()
+        XCTAssertTrue(metricsReceiver.lastController === updatedScreen)
+    }
+
     private func waitForEvents() {
         let exp = expectation(description: "runloop")
         DispatchQueue.main.asyncAfter(deadline: .now()) {
@@ -212,6 +276,7 @@ class RenderingMetricsReceiverStub: RenderingMetricsReceiver {
         renderingCallback(metrics, viewController)
         renderingMetrics = metrics
         lastController = viewController
+        renderingMetricsEventsCount += 1
     }
 
     func screenIdentifier(for viewController: UIViewController) -> UIViewController? {
@@ -225,5 +290,6 @@ class RenderingMetricsReceiverStub: RenderingMetricsReceiver {
     var renderingCallback: (RenderingMetrics, UIViewController) -> Void = { (_, _) in }
     var renderingMetrics: RenderingMetrics?
     var lastController: UIViewController?
+    var renderingMetricsEventsCount = 0
 
 }

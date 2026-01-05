@@ -155,9 +155,18 @@ public enum PerformanceMonitoring {
         vcObservers.append(ttiFactory)
     }
 
-    private static func makeRenderingObserverFactory<R: RenderingMetricsReceiver>(metricsReceiver: R, framesMeter: FramesMeter) -> any ViewControllerObserver {
+    private static func makeRenderingObserverFactory<R: RenderingMetricsReceiver>(
+        metricsReceiver: R,
+        framesMeter: FramesMeter,
+        reportImmediately: Bool
+    ) -> any ViewControllerObserver {
         return ViewControllerObserverFactory<RenderingObserver, R>(metricsReceiver: metricsReceiver) { screen in
-            RenderingObserver(screen: screen, metricsReceiver: metricsReceiver, framesMeter: framesMeter)
+            RenderingObserver(
+                screen: screen,
+                metricsReceiver: metricsReceiver,
+                framesMeter: framesMeter,
+                reportImmediately: reportImmediately
+            )
         }
     }
 
@@ -169,8 +178,12 @@ public enum PerformanceMonitoring {
         }
         let framesMeter = DefaultFramesMeter()
 
-        if let screenRenderingReceiver = config.screenRenderingReceiver {
-            let renderingFactory = makeRenderingObserverFactory(metricsReceiver: screenRenderingReceiver, framesMeter: framesMeter)
+        if let screenRenderingConfig = config.screenRenderingConfiguration {
+            let renderingFactory = makeRenderingObserverFactory(
+                metricsReceiver: screenRenderingConfig.receiver,
+                framesMeter: framesMeter,
+                reportImmediately: screenRenderingConfig.reportImmediately
+            )
             vcObservers.append(renderingFactory)
         }
 
