@@ -94,3 +94,66 @@ class AppStateListenerStub: AppStateListener {
     var isInBackground: Bool = false
     var didChange: () -> Void = {}
 }
+
+class FrameDurationFilterTests: XCTestCase {
+
+    private let epsilon: CFTimeInterval = 0.000_1
+
+    func testKeepsDurationWhenRefreshRateIsStable() {
+        let filter = FrameDurationFilter()
+        let targetDuration = 1.0 / 60.0
+        let actualDuration = targetDuration * 2
+
+        let filteredDuration = filter.filteredDuration(
+            actualDuration: actualDuration,
+            targetDuration: targetDuration,
+            previousDisplayLinkDuration: targetDuration,
+            currentDisplayLinkDuration: targetDuration)
+
+        XCTAssertEqual(filteredDuration, actualDuration, accuracy: epsilon)
+    }
+
+    func testClampsFrameWhenRefreshRateDropsAndOnlyOneFrameIsLost() {
+        let filter = FrameDurationFilter()
+        let previousDuration = 1.0 / 60.0
+        let targetDuration = 1.0 / 120.0 // device switches to 120Hz
+        let actualDuration = previousDuration // looks like a slow frame but is just refresh change
+
+        let filteredDuration = filter.filteredDuration(
+            actualDuration: actualDuration,
+            targetDuration: targetDuration,
+            previousDisplayLinkDuration: previousDuration,
+            currentDisplayLinkDuration: targetDuration)
+
+        XCTAssertEqual(filteredDuration, targetDuration, accuracy: epsilon)
+    }
+
+    func testKeepsRealStutterEvenWhenRefreshRateChanged() {
+        let filter = FrameDurationFilter()
+        let previousDuration = 1.0 / 60.0
+        let targetDuration = 1.0 / 120.0
+        let actualDuration = 0.05 // bigger than 2 frames at 120Hz
+
+        let filteredDuration = filter.filteredDuration(
+            actualDuration: actualDuration,
+            targetDuration: targetDuration,
+            previousDisplayLinkDuration: previousDuration,
+            currentDisplayLinkDuration: targetDuration)
+
+        XCTAssertEqual(filteredDuration, actualDuration, accuracy: epsilon)
+    }
+
+    func testTreatsMissingPreviousDurationAsFPSChange() {
+        let filter = FrameDurationFilter()
+        let targetDuration = 1.0 / 60.0
+        let actualDuration = targetDuration * 1.5
+
+        let filteredDuration = filter.filteredDuration(
+            actualDuration: actualDuration,
+            targetDuration: targetDuration,
+            previousDisplayLinkDuration: nil,
+            currentDisplayLinkDuration: targetDuration)
+
+        XCTAssertEqual(filteredDuration, targetDuration, accuracy: epsilon)
+    }
+}

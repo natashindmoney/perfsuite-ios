@@ -57,6 +57,7 @@ final class DefaultFramesMeter: FramesMeter {
 
     private var previousTimestamp: CFTimeInterval?
     private var previousDuration: CFTimeInterval?
+    private let durationFilter = FrameDurationFilter()
 
     // can't use FramesMeterReceiver as a generic type parameter here, so let's live with AnyObject
     private var receivers = NSHashTable<AnyObject>.weakObjects()
@@ -110,7 +111,6 @@ final class DefaultFramesMeter: FramesMeter {
                 return
             }
             if let previousTimestamp = self.previousTimestamp {
-                let previousDuration = self.previousDuration ?? 0
                 var actualFrameDuration = timestamp - previousTimestamp
                 let targetFrameDuration = targetTimestamp - timestamp
 
@@ -118,15 +118,12 @@ final class DefaultFramesMeter: FramesMeter {
                 // but this is not visible to the user and Apple doesn't consider this as a hitch in Instruments.
                 // So we also are trying to reduce such fake dropped frames in our report with these checks,
                 // by ignoring those frame when duration is changing.
-                let fpsIsChanging =
-                    notEqual(previousDuration, displayLinkDuration) || notEqual(targetFrameDuration, displayLinkDuration)
-                // From my testing on iPhone 13 Pro duration of those fake dropped frames is always no more than 1 frame,
-                // so if we lost more than 1 frame, we should count those dropped frames too, because it is not the fake, but the real degradation.
-                let noMoreThan1DroppedFrame =
-                    (actualFrameDuration < 2 * targetFrameDuration + RenderingMetrics.refreshRateDurationThreshold)
-                if fpsIsChanging && noMoreThan1DroppedFrame {
-                    actualFrameDuration = targetFrameDuration
-                }
+                actualFrameDuration = self.durationFilter.filteredDuration(
+                    actualDuration: actualFrameDuration,
+                    targetDuration: targetFrameDuration,
+                    previousDisplayLinkDuration: self.previousDuration,
+                    currentDisplayLinkDuration: displayLinkDuration
+                )
                 self.receivers.allObjects.forEach {
                     ($0 as? FramesMeterReceiver)?.frameTicked(
                         frameDuration: actualFrameDuration, refreshRateDuration: targetFrameDuration)
@@ -142,6 +139,59 @@ final class DefaultFramesMeter: FramesMeter {
     }
 }
 
-private func notEqual(_ lhs: Double, _ rhs: Double) -> Bool {
-    return abs(lhs - rhs) < RenderingMetrics.refreshRateDurationThreshold
+struct FrameDurationFilter {
+    let refreshRateThreshold: CFTimeInterval
+
+    init(refreshRateThreshold: CFTimeInterval = RenderingMetrics.refreshRateDurationThreshold) {
+        self.refreshRateThreshold = refreshRateThreshold
+    }
+
+    func filteredDuration(
+        actualDuration: CFTimeInterval,
+        targetDuration: CFTimeInterval,
+        previousDisplayLinkDuration: CFTimeInterval?,
+        currentDisplayLinkDuration: CFTimeInterval
+    ) -> CFTimeInterval {
+        guard shouldClampDuration(actualDuration: actualDuration,
+                                  targetDuration: targetDuration,
+                                  previousDisplayLinkDuration: previousDisplayLinkDuration,
+                                  currentDisplayLinkDuration: currentDisplayLinkDuration) else {
+            return actualDuration
+        }
+        return targetDuration
+    }
+
+    private func shouldClampDuration(
+        actualDuration: CFTimeInterval,
+        targetDuration: CFTimeInterval,
+        previousDisplayLinkDuration: CFTimeInterval?,
+        currentDisplayLinkDuration: CFTimeInterval
+    ) -> Bool {
+        let fpsIsChanging = isFPSChanging(
+            targetDuration: targetDuration,
+            previousDisplayLinkDuration: previousDisplayLinkDuration,
+            currentDisplayLinkDuration: currentDisplayLinkDuration)
+        guard fpsIsChanging else {
+            return false
+        }
+        let noMoreThan1DroppedFrame =
+            actualDuration < (2 * targetDuration + refreshRateThreshold)
+        return noMoreThan1DroppedFrame
+    }
+
+    private func isFPSChanging(
+        targetDuration: CFTimeInterval,
+        previousDisplayLinkDuration: CFTimeInterval?,
+        currentDisplayLinkDuration: CFTimeInterval
+    ) -> Bool {
+        guard let previousDisplayLinkDuration = previousDisplayLinkDuration else {
+            return true
+        }
+        return durationsDiffer(previousDisplayLinkDuration, currentDisplayLinkDuration) ||
+            durationsDiffer(targetDuration, currentDisplayLinkDuration)
+    }
+
+    private func durationsDiffer(_ lhs: CFTimeInterval, _ rhs: CFTimeInterval) -> Bool {
+        return abs(lhs - rhs) > refreshRateThreshold
+    }
 }
