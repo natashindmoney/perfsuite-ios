@@ -46,7 +46,7 @@ class ConfigTests: XCTestCase {
         XCTAssert(config.screenTTIReceiver === ttiStub)
         XCTAssertNil(config.appRenderingReceiver)
         XCTAssert(config.screenRenderingReceiver === renderingStub)
-        XCTAssertEqual(config.screenRenderingConfiguration?.reportImmediately, false)
+        XCTAssertNil(config.screenRenderingConfiguration?.reportingPeriod)
         XCTAssertTrue(config.renderingEnabled)
 
         config = [
@@ -65,7 +65,7 @@ class ConfigTests: XCTestCase {
         config = [.screenLevelRenderingImmediate(renderingStub)]
         XCTAssertTrue(config.renderingEnabled)
         XCTAssert(config.screenRenderingReceiver === renderingStub)
-        XCTAssertEqual(config.screenRenderingConfiguration?.reportImmediately, true)
+        XCTAssertEqual(config.screenRenderingConfiguration?.reportingPeriod, 0)
     }
 
     func testAppRenderingConfigurationOption() {
@@ -77,5 +77,16 @@ class ConfigTests: XCTestCase {
         XCTAssert(config.renderingEnabled)
         XCTAssert(config.appRenderingReceiver === appRenderingStub)
         XCTAssertEqual(config.appRenderingConfiguration?.sendingThrottleInterval, throttle)
+    }
+
+    func testScreenRenderingConfigurationOption() {
+        let renderingStub = RenderingMetricsReceiverStub()
+        let throttle: TimeInterval = 0.2
+        let config: Config = [
+            .screenLevelRenderingConfig(ScreenRenderingConfiguration(receiver: renderingStub, reportingPeriod: throttle)),
+        ]
+        XCTAssert(config.renderingEnabled)
+        XCTAssert(config.screenRenderingReceiver === renderingStub)
+        XCTAssertEqual(config.screenRenderingConfiguration?.reportingPeriod, throttle)
     }
 }

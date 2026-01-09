@@ -13,18 +13,23 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         screen: R.ScreenIdentifier,
         metricsReceiver: R,
         framesMeter: FramesMeter,
-        reportImmediately: Bool = false
+        reportingPeriod: TimeInterval? = nil
     ) {
+        if let reportingPeriod = reportingPeriod {
+            precondition(reportingPeriod >= 0, "Reporting period should be non-negative")
+        }
         self.screen = screen
         self.metricsReceiver = metricsReceiver
         self.framesMeter = framesMeter
-        self.reportImmediately = reportImmediately
+        self.reportingPeriod = reportingPeriod
     }
 
     private var screen: R.ScreenIdentifier
     private let metricsReceiver: R
     private let framesMeter: FramesMeter
-    private let reportImmediately: Bool
+    private let reportingPeriod: TimeInterval?
+    private var scheduledReport: DispatchWorkItem?
+    private var isReportingTimerActive = false
 
 
     private var metrics = RenderingMetrics.zero
@@ -37,6 +42,7 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         PerformanceMonitoring.queue.async {
             self.metrics = RenderingMetrics.zero
             self.framesMeter.subscribe(receiver: self)
+            self.startReportingIfNeeded()
         }
     }
 
@@ -44,8 +50,9 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
 
     func beforeViewWillDisappear() {
         PerformanceMonitoring.queue.async {
+            self.cancelScheduledReport()
             self.framesMeter.unsubscribe(receiver: self)
-            self.reportMetricsIfNeeded()
+            self.reportMetrics()
         }
     }
 
@@ -53,11 +60,11 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         return renderingObserverIdentifier
     }
 
-    private func reportMetricsIfNeeded() {
+    private func reportMetrics(force: Bool = false) {
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
 
         let metrics = self.metrics
-        guard metrics != .zero else {
+        guard force || metrics != .zero else {
             return
         }
 
@@ -70,12 +77,17 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
 
     func updateScreen(_ screen: R.ScreenIdentifier) {
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
-        if reportImmediately {
-            reportMetricsIfNeeded()
+        if reportingPeriod != nil {
+            cancelScheduledReport()
+            reportMetrics()
         } else {
             self.metrics = .zero
         }
         self.screen = screen
+        if reportingPeriod != nil {
+            isReportingTimerActive = false
+            startReportingIfNeeded()
+        }
     }
 
     func matches(receiver: R) -> Bool {
@@ -88,9 +100,37 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         dispatchPrecondition(condition: .onQueue(PerformanceMonitoring.queue))
         let currentMetrics = RenderingMetrics.metrics(frameDuration: frameDuration, refreshRateDuration: refreshRateDuration)
         self.metrics = self.metrics + currentMetrics
-        if reportImmediately {
-            reportMetricsIfNeeded()
+        if reportingPeriod == 0 {
+            reportMetrics()
         }
+    }
+
+    private func startReportingIfNeeded() {
+        guard let reportingPeriod = reportingPeriod, reportingPeriod > 0 else {
+            return
+        }
+        isReportingTimerActive = true
+        scheduleNextReportingEvent(after: reportingPeriod)
+    }
+
+    private func scheduleNextReportingEvent(after period: TimeInterval) {
+        guard isReportingTimerActive else {
+            return
+        }
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            guard self.isReportingTimerActive else { return }
+            self.reportMetrics(force: true)
+            self.scheduleNextReportingEvent(after: period)
+        }
+        scheduledReport = workItem
+        PerformanceMonitoring.queue.asyncAfter(deadline: .now() + period, execute: workItem)
+    }
+
+    private func cancelScheduledReport() {
+        isReportingTimerActive = false
+        scheduledReport?.cancel()
+        scheduledReport = nil
     }
 }
 

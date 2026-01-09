@@ -158,14 +158,14 @@ public enum PerformanceMonitoring {
     private static func makeRenderingObserverFactory<R: RenderingMetricsReceiver>(
         metricsReceiver: R,
         framesMeter: FramesMeter,
-        reportImmediately: Bool
+        reportingPeriod: TimeInterval?
     ) -> any ViewControllerObserver {
         return ViewControllerObserverFactory<RenderingObserver, R>(metricsReceiver: metricsReceiver) { screen in
             RenderingObserver(
                 screen: screen,
                 metricsReceiver: metricsReceiver,
                 framesMeter: framesMeter,
-                reportImmediately: reportImmediately
+                reportingPeriod: reportingPeriod
             )
         }
     }
@@ -182,7 +182,7 @@ public enum PerformanceMonitoring {
             let renderingFactory = makeRenderingObserverFactory(
                 metricsReceiver: screenRenderingConfig.receiver,
                 framesMeter: framesMeter,
-                reportImmediately: screenRenderingConfig.reportImmediately
+                reportingPeriod: screenRenderingConfig.reportingPeriod
             )
             vcObservers.append(renderingFactory)
         }

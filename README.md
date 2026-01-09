@@ -157,13 +157,24 @@ let throttledConfig: Config = [
 
 If you want to stream screen-level rendering metrics as soon as they are collected (without waiting for
 `viewWillDisappear`) and whenever you call `PerformanceMonitoring.updateRenderingScreen`, configure the library with
-`.screenLevelRenderingImmediate`:
+`.screenLevelRenderingImmediate` or use `.screenLevelRenderingConfig` to specify a fixed reporting period:
 
 ```swift
 let config: Config = [
     .screenLevelRenderingImmediate(metricsConsumer),
     // other items...
 ]
+
+let periodicConfig: Config = [
+    .screenLevelRenderingConfig(
+        ScreenRenderingConfiguration(receiver: metricsConsumer, reportingPeriod: 1)
+    ),
+    // other items...
+]
+
+`ScreenRenderingConfiguration.reportingPeriod` defines how often the metrics are emitted while the screen is visible.
+Use `0` for per-frame delivery (same as `.screenLevelRenderingImmediate`), a positive value for a fixed interval in seconds,
+or omit the period to fall back to reporting when the view disappears.
 ```
 
 ### Screen identifiers
@@ -242,8 +253,9 @@ PerformanceMonitoring.updateRenderingScreen(
     screen: PerformanceScreen.checkout
 )
 
-// When `.screenLevelRenderingImmediate` is enabled the metrics gathered for the previous screen are delivered
-// immediately before switching to the new identifier. Without that option the metrics are sent when the view disappears.
+// When `.screenLevelRenderingImmediate` is enabled or a reporting period is configured the metrics gathered for the
+// previous screen are delivered immediately before switching to the new identifier. Without that option the metrics
+// are sent when the view disappears.
 ```
 
 ## How to reproduce metrics?

@@ -22,10 +22,24 @@ public struct AppRenderingConfiguration {
     public let sendingThrottleInterval: TimeInterval
 }
 
+public struct ScreenRenderingConfiguration {
+    public init(receiver: any RenderingMetricsReceiver, reportingPeriod: TimeInterval? = nil) {
+        if let reportingPeriod = reportingPeriod {
+            precondition(reportingPeriod >= 0, "Reporting period should be non-negative")
+        }
+        self.receiver = receiver
+        self.reportingPeriod = reportingPeriod
+    }
+
+    public let receiver: any RenderingMetricsReceiver
+    public let reportingPeriod: TimeInterval?
+}
+
 public enum ConfigItem {
     case screenLevelTTI(any TTIMetricsReceiver)
     case screenLevelRendering(any RenderingMetricsReceiver)
     case screenLevelRenderingImmediate(any RenderingMetricsReceiver)
+    case screenLevelRenderingConfig(ScreenRenderingConfiguration)
     case appLevelRendering(AppRenderingMetricsReceiver)
     case appLevelRenderingConfig(AppRenderingConfiguration)
     case startupTime(StartupTimeReceiver)
@@ -46,7 +60,7 @@ public typealias PerformanceSuiteMetricsReceiver = TTIMetricsReceiver & Renderin
 extension ConfigItem {
     var isRendering: Bool {
         switch self {
-        case .appLevelRendering, .screenLevelRendering, .screenLevelRenderingImmediate, .appLevelRenderingConfig:
+        case .appLevelRendering, .screenLevelRendering, .screenLevelRenderingImmediate, .screenLevelRenderingConfig, .appLevelRenderingConfig:
             return true
         default:
             return false
@@ -83,13 +97,15 @@ extension Config {
         }
     }
 
-    var screenRenderingConfiguration: (receiver: any RenderingMetricsReceiver, reportImmediately: Bool)? {
+    var screenRenderingConfiguration: ScreenRenderingConfiguration? {
         findReceiver(title: "screenLevelRendering") { item in
             switch item {
             case .screenLevelRendering(let receiver):
-                return (receiver, false)
+                return ScreenRenderingConfiguration(receiver: receiver)
             case .screenLevelRenderingImmediate(let receiver):
-                return (receiver, true)
+                return ScreenRenderingConfiguration(receiver: receiver, reportingPeriod: 0)
+            case .screenLevelRenderingConfig(let configuration):
+                return configuration
             default:
                 return nil
             }

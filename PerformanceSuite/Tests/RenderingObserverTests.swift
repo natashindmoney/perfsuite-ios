@@ -179,7 +179,7 @@ class RenderingObserverTests: XCTestCase {
             screen: UIViewController(),
             metricsReceiver: metricsReceiver,
             framesMeter: framesMeter,
-            reportImmediately: true
+            reportingPeriod: 0
         )
 
         observer.beforeInit()
@@ -215,7 +215,7 @@ class RenderingObserverTests: XCTestCase {
             screen: initialScreen,
             metricsReceiver: metricsReceiver,
             framesMeter: framesMeter,
-            reportImmediately: true
+            reportingPeriod: 0
         )
 
         observer.beforeInit()
@@ -236,9 +236,45 @@ class RenderingObserverTests: XCTestCase {
         XCTAssertTrue(metricsReceiver.lastController === updatedScreen)
     }
 
-    private func waitForEvents() {
+    func testRenderingMetricsAreReportedPeriodicallyWhenIntervalIsProvided() {
+        let metricsReceiver = RenderingMetricsReceiverStub()
+        let framesMeter = FramesMeterStub()
+        let period: TimeInterval = 0.05
+        let observer = RenderingObserver(
+            screen: UIViewController(),
+            metricsReceiver: metricsReceiver,
+            framesMeter: framesMeter,
+            reportingPeriod: period
+        )
+
+        observer.beforeInit()
+        observer.afterViewWillAppear()
+        observer.afterViewDidAppear()
+        waitForEvents()
+
+        waitForEvents(delay: period + 0.01)
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 1)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.expectedFrames, 0)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.droppedFrames, 0)
+
+        framesMeter.report(frameDuration: 0.16, refreshRateDuration: 0.016)
+        waitForEvents(delay: period + 0.01)
+
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 2)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.expectedFrames, 10)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.droppedFrames, 9)
+
+        framesMeter.report(frameDuration: 0.8, refreshRateDuration: 0.016)
+        waitForEvents(delay: period + 0.01)
+
+        XCTAssertEqual(metricsReceiver.renderingMetricsEventsCount, 3)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.expectedFrames, 50)
+        XCTAssertEqual(metricsReceiver.renderingMetrics?.droppedFrames, 49)
+    }
+
+    private func waitForEvents(delay: TimeInterval = 0) {
         let exp = expectation(description: "runloop")
-        DispatchQueue.main.asyncAfter(deadline: .now()) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             exp.fulfill()
         }
         waitForExpectations(timeout: 1, handler: nil)

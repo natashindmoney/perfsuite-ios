@@ -69,8 +69,9 @@ public protocol RenderingMetricsReceiver: ScreenMetricsReceiver {
     /// Method is called on a separate background queue `PerformanceMonitoring.consumerQueue`.
     ///
     /// It is called after screen disappeared, when `viewWillDisappear` method is called by default.
-    /// If `ConfigItem.screenLevelRenderingImmediate` is used, the metrics are delivered as soon as they
-    /// are collected and also whenever `PerformanceMonitoring.updateRenderingScreen(for:receiver:screen:)`
+    /// If a reporting period is configured (for example via `.screenLevelRenderingImmediate`
+    /// or `.screenLevelRenderingConfig`), the metrics are delivered either for every rendered frame (when the period is 0)
+    /// or on the provided interval, and also whenever `PerformanceMonitoring.updateRenderingScreen(for:receiver:screen:)`
     /// is invoked.
     ///
     /// - Parameters:
