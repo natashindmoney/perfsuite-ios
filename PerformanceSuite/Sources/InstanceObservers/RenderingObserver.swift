@@ -28,7 +28,7 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
     private let metricsReceiver: R
     private let framesMeter: FramesMeter
     private let reportingPeriod: TimeInterval?
-    private var scheduledReport: DispatchWorkItem?
+    private var reportingTimer: DispatchSourceTimer?
     private var isReportingTimerActive = false
 
 
@@ -109,29 +109,37 @@ final class RenderingObserver<R: RenderingMetricsReceiver>: ViewControllerInstan
         guard let reportingPeriod = reportingPeriod, reportingPeriod > 0 else {
             return
         }
+        reportingTimer?.cancel()
+        reportingTimer = nil
         isReportingTimerActive = true
-        scheduleNextReportingEvent(after: reportingPeriod)
-    }
-
-    private func scheduleNextReportingEvent(after period: TimeInterval) {
-        guard isReportingTimerActive else {
-            return
+        let timer = DispatchSource.makeTimerSource(queue: renderingObserverTimerQueue)
+        let repeatingInterval = DispatchTimeInterval.timeInterval(reportingPeriod)
+        timer.schedule(
+            deadline: .now() + reportingPeriod,
+            repeating: repeatingInterval,
+            leeway: .milliseconds(5)
+        )
+        timer.setEventHandler { [weak self] in
+            PerformanceMonitoring.queue.async {
+                guard let self = self, self.isReportingTimerActive else {
+                    return
+                }
+                self.reportMetrics(force: true)
+            }
         }
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self = self else { return }
-            guard self.isReportingTimerActive else { return }
-            self.reportMetrics(force: true)
-            self.scheduleNextReportingEvent(after: period)
-        }
-        scheduledReport = workItem
-        PerformanceMonitoring.queue.asyncAfter(deadline: .now() + period, execute: workItem)
+        reportingTimer = timer
+        timer.resume()
     }
 
     private func cancelScheduledReport() {
         isReportingTimerActive = false
-        scheduledReport?.cancel()
-        scheduledReport = nil
+        reportingTimer?.cancel()
+        reportingTimer = nil
     }
 }
 
 private let renderingObserverIdentifier: AnyObject = NSObject()
+private let renderingObserverTimerQueue = DispatchQueue(
+    label: "performance_suite_rendering_observer_timer_queue",
+    qos: .userInteractive
+)
